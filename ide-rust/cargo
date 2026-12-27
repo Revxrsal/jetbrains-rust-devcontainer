@@ -1,0 +1,17 @@
+#!/bin/bash
+. "${0%/*}/env.sh"
+
+# The plugin looks up the paths in cargo's JSON output on the Windows side without
+# mapping them, so container paths have to carry the \\devcontainer.ij prefix.
+if [ -n "$IDE_ROOT" ]; then
+  case " $* " in
+    *" metadata "*|*" --message-format=json"*|*" --message-format json"*)
+      "$T/cargo" "$@" | sed -u -E \
+        -e 's#"(manifest_path|src_path|workspace_root|target_directory|build_directory|out_dir|executable|path)":"/([^/])#"\1":"'"$IDE_ROOT"'/\2#g' \
+        -e ':a; s#("filenames":\[("//[^"]*",)*)"/([^/])#\1"'"$IDE_ROOT"'/\3#; ta'
+      exit "${PIPESTATUS[0]}"
+      ;;
+  esac
+fi
+
+exec "$T/cargo" "$@"
